@@ -5,6 +5,12 @@ import {
   setAiRateLimitConfigForTesting,
 } from "../middleware/aiRateLimit.js";
 import { devUsageLogsStore } from "../repositories/gradingRepository.js";
+import { resetGeminiKeyPoolForTesting } from "../lib/geminiClient.js";
+import {
+  classifyGeminiError,
+  getOrderedCandidateKeys,
+  markKeyFailure,
+} from "../lib/geminiKeyManager.js";
 import type { MonthlyUsageSummaryDto } from "../routes/usage.js";
 
 describe("Phase 8 Production Hardening (Rate Limiting, Usage Billing, & Robots)", () => {
@@ -155,5 +161,46 @@ describe("Phase 8 Production Hardening (Rate Limiting, Usage Billing, & Robots)"
       "gemini-3.5-flash",
       "gemini-3.1-flash-lite",
     ]);
+  });
+
+  it("includes non-secret keyPool telemetry in GET /api/usage without leaking raw API keys", async () => {
+    const prevKeys = process.env.GEMINI_API_KEYS;
+    const prevSingle = process.env.GEMINI_API_KEY;
+    const secretA = "AIzaSySecretTestKeyAlpha1234";
+    const secretB = "AIzaSySecretTestKeyBeta5678";
+
+    try {
+      process.env.GEMINI_API_KEYS = `${secretA},${secretB}`;
+      delete process.env.GEMINI_API_KEY;
+      resetGeminiKeyPoolForTesting();
+
+      const keys = getOrderedCandidateKeys();
+      expect(keys).toHaveLength(2);
+      markKeyFailure(1, classifyGeminiError(new Error("429 RESOURCE_EXHAUSTED")));
+
+      const res = await app.request("/api/usage", {
+        headers: { Authorization: token },
+      });
+      expect(res.status).toBe(200);
+      const rawJson = await res.text();
+      expect(rawJson).not.toContain(secretA);
+      expect(rawJson).not.toContain(secretB);
+      expect(rawJson).not.toContain("AIzaSy");
+
+      const body = JSON.parse(rawJson) as MonthlyUsageSummaryDto;
+      expect(body.keyPool.totalKeys).toBe(2);
+      expect(body.keyPool.healthyKeys).toBe(1);
+      expect(body.keyPool.coolingDownKeys).toBe(1);
+      expect(body.keyPool.keys.map((k) => k.maskedKey)).toEqual(["••••1234", "••••5678"]);
+      expect(body.keyPool.keys[0]?.status).toBe("healthy");
+      expect(body.keyPool.keys[1]?.status).toBe("cooldown");
+      expect(body.keyPool.keys[1]?.cooldownReason).toBe("rate_limit");
+    } finally {
+      if (prevKeys === undefined) delete process.env.GEMINI_API_KEYS;
+      else process.env.GEMINI_API_KEYS = prevKeys;
+      if (prevSingle === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevSingle;
+      resetGeminiKeyPoolForTesting();
+    }
   });
 });

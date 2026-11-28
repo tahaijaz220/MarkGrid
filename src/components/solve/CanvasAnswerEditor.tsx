@@ -1,7 +1,14 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Pen, Eraser, RotateCcw, RotateCw, Trash2, Grid, Check, Loader2 } from "lucide-react";
+import { Pen, Eraser, RotateCcw, RotateCw, Trash2, Grid, Check, Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { uploadFileToR2 } from "@/lib/uploadFile.ts";
+import {
+  attachNonPassiveTouchGuard,
+  getCanvasTouchAction,
+  isPenPointer,
+  shouldIgnorePointerForDrawing,
+  shouldPreventNativeTouch,
+} from "@/lib/pointerInput.ts";
 
 interface CanvasAnswerEditorProps {
   attemptId: string;
@@ -37,6 +44,7 @@ export function CanvasAnswerEditor({
   const [color, setColor] = useState<string>("#09090B"); // Black default
   const [strokeWidth, setStrokeWidth] = useState<number>(2);
   const [gridStyle, setGridStyle] = useState<GridStyle>("lined");
+  const [palmRejection, setPalmRejection] = useState<boolean>(true);
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -44,7 +52,25 @@ export function CanvasAnswerEditor({
   const [isUploading, setIsUploading] = useState(false);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const currentStrokeRef = useRef<Stroke | null>(null);
+  const activePenPointerIdRef = useRef<number | null>(null);
+  const palmRejectionRef = useRef<boolean>(palmRejection);
+  useEffect(() => {
+    palmRejectionRef.current = palmRejection;
+  }, [palmRejection]);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Prevent iPadOS Safari/WebKit from scrolling ancestor containers when writing with Apple Pencil
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    return attachNonPassiveTouchGuard(canvas, (e) =>
+      shouldPreventNativeTouch({
+        palmRejection: palmRejectionRef.current,
+        touches: e.touches,
+        activePenPointerId: activePenPointerIdRef.current,
+      }),
+    );
+  }, []);
 
   // Redraw canvas content including background grid and all strokes
   const redrawCanvas = useCallback(() => {
@@ -140,10 +166,21 @@ export function CanvasAnswerEditor({
 
   // Handle pointer down (mouse, stylus, touch)
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (shouldIgnorePointerForDrawing(e.pointerType, palmRejection)) {
+      return;
+    }
+    if (isPenPointer(e)) {
+      activePenPointerIdRef.current = e.pointerId;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore pointer capture failure
+    }
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -164,6 +201,10 @@ export function CanvasAnswerEditor({
   // Handle pointer move
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !currentStrokeRef.current) return;
+    if (shouldIgnorePointerForDrawing(e.pointerType, palmRejection)) return;
+    if (activePenPointerIdRef.current !== null && e.pointerId !== activePenPointerIdRef.current) {
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -201,12 +242,17 @@ export function CanvasAnswerEditor({
   };
 
   // Commit stroke and schedule debounced WebP upload
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activePenPointerIdRef.current === e.pointerId) {
+      activePenPointerIdRef.current = null;
+    }
     if (!isDrawing) return;
     setIsDrawing(false);
 
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {
       // Ignore pointer capture release failure
     }
@@ -361,6 +407,34 @@ export function CanvasAnswerEditor({
               <span className="capitalize">{gridStyle}</span>
             </Button>
           </div>
+
+          {/* Palm Rejection Toggle */}
+          <div className="flex items-center gap-1 ml-1 pl-1 border-l border-[var(--border-hairline)]">
+            <Button
+              type="button"
+              variant={palmRejection ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2 text-[11px] gap-1"
+              onClick={() => setPalmRejection((v) => !v)}
+              title={
+                palmRejection
+                  ? "Stylus Protected: Only Apple Pencil / stylus writes; fingers pan."
+                  : "Touch Drawing: Finger touches also write."
+              }
+            >
+              {palmRejection ? (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden sm:inline">Stylus Only</span>
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden sm:inline">Touch Draw</span>
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -421,14 +495,24 @@ export function CanvasAnswerEditor({
       </div>
 
       {/* Drawing Canvas Area */}
-      <div className="relative flex-1 overflow-auto bg-[var(--bg-canvas)] p-3 flex justify-center items-start touch-none">
+      <div
+        className="relative flex-1 overflow-auto bg-[var(--bg-canvas)] p-3 flex items-start"
+        style={{
+          overscrollBehavior: "contain",
+          touchAction: palmRejection ? "pan-x pan-y pinch-zoom" : "none",
+        }}
+      >
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          className="border border-[var(--border-hairline)] rounded bg-white cursor-crosshair touch-none select-none"
+          onPointerUp={finishStroke}
+          onPointerCancel={finishStroke}
+          onLostPointerCapture={finishStroke}
+          className="mx-auto shrink-0 border border-[var(--border-hairline)] rounded bg-white cursor-crosshair select-none"
+          style={{
+            touchAction: getCanvasTouchAction(palmRejection),
+          }}
         />
       </div>
     </div>

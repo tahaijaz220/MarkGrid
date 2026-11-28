@@ -312,14 +312,14 @@ export function SolveWorkspace({
 
   if (!activeQuestion) {
     return (
-      <div className="flex h-screen items-center justify-center p-6 text-xs text-[var(--ink-muted)]">
+      <div className="flex h-dvh items-center justify-center p-6 text-xs text-[var(--ink-muted)]">
         No questions loaded for this paper.
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-full flex-col bg-[var(--bg-canvas)] overflow-hidden">
+    <div className="flex h-dvh w-full flex-col bg-[var(--bg-canvas)] overflow-hidden">
       {/* Top Telemetry Header */}
       <TelemetryBar
         paperCode={paper.paper_code}
@@ -389,12 +389,12 @@ export function SolveWorkspace({
 
         {/* Floating Minimal Stylus & Drawing Palette (Direct on Paper) */}
         {paper.paper_type === "structured" && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] max-w-[96vw] overflow-x-auto">
+          <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] max-w-[calc(100vw-1rem)] overflow-x-auto">
             {/* Tool: Pen */}
             <button
               type="button"
               onClick={() => setStylusTool("pen")}
-              className={`flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
+              className={`shrink-0 flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
                 stylusTool === "pen"
                   ? "bg-[var(--ink-primary)] text-[var(--bg-surface)]"
                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
@@ -409,7 +409,7 @@ export function SolveWorkspace({
             <button
               type="button"
               onClick={() => setStylusTool("highlighter")}
-              className={`flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
+              className={`shrink-0 flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
                 stylusTool === "highlighter"
                   ? "bg-[#FEF08A] text-[#854D0E] font-semibold"
                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
@@ -424,7 +424,7 @@ export function SolveWorkspace({
             <button
               type="button"
               onClick={() => setStylusTool("eraser")}
-              className={`flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
+              className={`shrink-0 flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-medium transition-colors ${
                 stylusTool === "eraser"
                   ? "bg-[var(--ink-primary)] text-[var(--bg-surface)]"
                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
@@ -437,23 +437,31 @@ export function SolveWorkspace({
 
             {/* Ink Color + Compact Width Cycle */}
             {stylusTool === "pen" && (
-              <div className="flex items-center gap-1 border-l border-[var(--border-hairline)] pl-1.5 ml-0.5">
+              <div className="shrink-0 flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-1.5 ml-0.5">
                 <button
                   type="button"
                   onClick={() => setInkColor("#09090B")}
-                  className={`h-4 w-4 rounded-full border bg-[#09090B] transition-transform ${
-                    inkColor === "#09090B" ? "scale-110 ring-2 ring-[var(--focus-ring)] ring-offset-1" : "opacity-65"
-                  }`}
+                  className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--bg-elevated)]"
                   title="Black Ink"
-                />
+                >
+                  <span
+                    className={`h-4 w-4 rounded-full border bg-[#09090B] transition-transform ${
+                      inkColor === "#09090B" ? "scale-110 ring-2 ring-[var(--focus-ring)] ring-offset-1" : "opacity-65"
+                    }`}
+                  />
+                </button>
                 <button
                   type="button"
                   onClick={() => setInkColor("#0284C7")}
-                  className={`h-4 w-4 rounded-full border bg-[#0284C7] transition-transform ${
-                    inkColor === "#0284C7" ? "scale-110 ring-2 ring-[var(--focus-ring)] ring-offset-1" : "opacity-65"
-                  }`}
+                  className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--bg-elevated)]"
                   title="Cambridge Blue Ink"
-                />
+                >
+                  <span
+                    className={`h-4 w-4 rounded-full border bg-[#0284C7] transition-transform ${
+                      inkColor === "#0284C7" ? "scale-110 ring-2 ring-[var(--focus-ring)] ring-offset-1" : "opacity-65"
+                    }`}
+                  />
+                </button>
               </div>
             )}
 
@@ -462,14 +470,14 @@ export function SolveWorkspace({
               onClick={() =>
                 setStrokeWidth((w) => (w === 1.5 ? 3 : w === 3 ? 5 : 1.5))
               }
-              className="h-7 px-1.5 rounded-full flex items-center justify-center text-[10px] tabular-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)] border-l border-[var(--border-hairline)] pl-2 ml-0.5"
+              className="shrink-0 h-7 px-1.5 rounded-full flex items-center justify-center text-[10px] tabular-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)] border-l border-[var(--border-hairline)] pl-2 ml-0.5"
               title="Cycle stroke thickness (1.5 / 3 / 5)"
             >
               {strokeWidth}px
             </button>
 
             {/* PALM REJECTION TOGGLE */}
-            <div className="flex items-center border-l border-[var(--border-hairline)] pl-1.5 ml-0.5">
+            <div className="shrink-0 flex items-center border-l border-[var(--border-hairline)] pl-1.5 ml-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -480,7 +488,7 @@ export function SolveWorkspace({
                       : "Palm Rejection OFF: Finger touch drawing enabled.",
                   );
                 }}
-                className={`flex items-center gap-1 h-8 px-2 rounded-full text-[11px] font-medium transition-colors ${
+                className={`shrink-0 flex items-center gap-1 h-8 px-2 rounded-full text-[11px] font-medium transition-colors ${
                   palmRejection
                     ? "bg-[var(--mark-earned-bg)] text-[var(--mark-earned-fg)] border border-[var(--mark-earned-border)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)]"
@@ -493,20 +501,20 @@ export function SolveWorkspace({
               >
                 {palmRejection ? (
                   <>
-                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span className="hidden md:inline font-mono text-[10px]">Stylus Protected</span>
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                    <span className="inline font-mono text-[10px] whitespace-nowrap">Stylus Protected</span>
                   </>
                 ) : (
                   <>
-                    <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span className="hidden md:inline font-mono text-[10px]">Touch Drawing</span>
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                    <span className="inline font-mono text-[10px] whitespace-nowrap">Touch Drawing</span>
                   </>
                 )}
               </button>
             </div>
 
             {/* Undo / Redo / Clear */}
-            <div className="flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-1 ml-0.5">
+            <div className="shrink-0 flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-1 ml-0.5">
               <button
                 type="button"
                 onClick={() => setUndoTrigger((t) => t + 1)}
@@ -538,11 +546,11 @@ export function SolveWorkspace({
             </div>
 
             {/* Optional Scratchpad Drawers (LaTeX & Photo) */}
-            <div className="flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-1 ml-0.5">
+            <div className="shrink-0 flex items-center gap-0.5 border-l border-[var(--border-hairline)] pl-1 ml-0.5">
               <button
                 type="button"
                 onClick={() => setDrawerMode((m) => (m === "typed" ? "none" : "typed"))}
-                className={`flex items-center gap-1 h-7 px-2 rounded-full text-xs font-medium transition-colors ${
+                className={`shrink-0 flex items-center gap-1 h-7 px-2 rounded-full text-xs font-medium transition-colors ${
                   drawerMode === "typed"
                     ? "bg-[var(--ink-primary)] text-[var(--bg-surface)]"
                     : "text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)]"
@@ -556,7 +564,7 @@ export function SolveWorkspace({
               <button
                 type="button"
                 onClick={() => setDrawerMode((m) => (m === "photo" ? "none" : "photo"))}
-                className={`flex items-center gap-1 h-7 px-2 rounded-full text-xs font-medium transition-colors ${
+                className={`shrink-0 flex items-center gap-1 h-7 px-2 rounded-full text-xs font-medium transition-colors ${
                   drawerMode === "photo"
                     ? "bg-[var(--ink-primary)] text-[var(--bg-surface)]"
                     : "text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)]"
@@ -572,7 +580,7 @@ export function SolveWorkspace({
 
         {/* Paper 1 MCQ: Floating Tactical Bubble Bar */}
         {paper.paper_type === "mcq" && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-3 p-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]">
+          <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] max-w-[calc(100vw-1rem)]">
             <div className="flex items-center gap-1 font-mono font-bold text-xs text-[var(--ink-primary)] px-2">
               <span>Q{activeQuestion.question_number}:</span>
             </div>
@@ -644,7 +652,7 @@ export function SolveWorkspace({
 
         {/* Slide-over Drawer for Typed LaTeX or Photo capture */}
         {drawerMode !== "none" && (
-          <aside className="absolute top-0 right-0 bottom-0 w-full sm:w-[460px] z-40 border-l border-[var(--border-strong)] bg-[var(--bg-surface)] flex flex-col animate-in slide-in-from-right duration-150">
+          <aside className="absolute top-0 right-0 bottom-0 w-full sm:w-[460px] max-h-full min-h-0 z-40 border-l border-[var(--border-strong)] bg-[var(--bg-surface)] flex flex-col pb-[env(safe-area-inset-bottom,0px)] animate-in slide-in-from-right duration-150">
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
               <div className="flex items-center gap-2">
                 {drawerMode === "typed" ? (

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { getGeminiClient } from "../lib/geminiClient.js";
-import { getGeminiFallbackModels, getGeminiModelLite } from "../config/models.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiJsonWithRotation } from "../lib/geminiExecutor.js";
+import { getGeminiModelLite } from "../config/models.js";
 import { calculateGradePrediction, type GradeBoundaryResult } from "./gradeCalculator.js";
-import { logGeminiUsage } from "./usageLogger.js";
 import type { PaperRecord, QuestionRecord } from "../routes/papers.js";
 import type { QuestionResponseRecord } from "../routes/attempts.js";
 
@@ -85,11 +85,8 @@ export async function synthesizePaperDiagnostics(params: {
   );
 
   let actionPlanBullets: string[] = [];
-  const gemini = skipAiPlan ? null : getGeminiClient();
 
-  if (gemini) {
-    const liteModel = getGeminiModelLite();
-    const candidateModels = getGeminiFallbackModels(liteModel);
+  if (!skipAiPlan && hasConfiguredGeminiKeys()) {
     const prompt = `You are a Principal Cambridge A-Level Academic Coach.
 Student just completed Cambridge Paper ${paper.paper_code} (${paper.paper_type}).
 Overall Result: ${boundary.boundarySummary}
@@ -101,31 +98,19 @@ ${missedQuestionsSummary.slice(0, 18).join("\n") || "Student scored full marks w
 
 Write exactly 3 sharp, non-generic, data-backed action bullets referencing exact question numbers, topics, missing Cambridge keywords, or pacing traps. Keep each bullet under 28 words.`;
 
-    for (const activeModel of candidateModels) {
-      try {
-        const aiRes = await gemini.models.generateContent({
-          model: activeModel,
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          config: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(ActionPlanSchema),
-          },
-        });
-
-        await logGeminiUsage({
-          userId,
-          endpoint: "POST /api/attempts/:id/grade (diagnostic-summary)",
-          modelUsed: activeModel,
-          usageMetadata: aiRes.usageMetadata,
-        });
-
-        const parsed = ActionPlanSchema.parse(JSON.parse(aiRes.text ?? "{}"));
-        actionPlanBullets = parsed.bullets;
-        break;
-      } catch (err) {
-        console.warn(`Diagnostic synthesis via ${activeModel} failed, trying fallback:`, err);
-      }
+    try {
+      const { parsed } = await executeGeminiJsonWithRotation({
+        userId,
+        endpoint: "POST /api/attempts/:id/grade (diagnostic-summary)",
+        primaryModel: getGeminiModelLite(),
+        parts: [{ text: prompt }],
+        schema: ActionPlanSchema,
+        temperature: 0.2,
+        preferLite: true,
+      });
+      actionPlanBullets = parsed.bullets;
+    } catch (err) {
+      console.warn("Diagnostic synthesis failed, using deterministic fallback:", err);
     }
   }
 

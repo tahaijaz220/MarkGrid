@@ -1,10 +1,19 @@
-import { LogIn, LogOut, User } from "lucide-react";
+import { LogIn, LogOut, User, UserPlus } from "lucide-react";
+import { useNavigate } from "react-router";
 import { SignInButton, UserButton } from "@clerk/react";
 import { useAuth } from "@/contexts/AuthContext.tsx";
 import { Button } from "@/components/ui/button.tsx";
 
 export function AuthModal({ compact = false }: { compact?: boolean }) {
-  const { user, loading, isClerkEnabled, signOut, openSignIn } = useAuth();
+  const { user, loading, isClerkEnabled, signOut, openSignIn, openSignUp } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignUp = () => {
+    openSignUp();
+    if (!isClerkEnabled) {
+      void navigate("/onboarding");
+    }
+  };
 
   if (loading) {
     return (
@@ -98,43 +107,95 @@ export function AuthModal({ compact = false }: { compact?: boolean }) {
   }
 
   if (isClerkEnabled) {
-    return (
-      <SignInButton mode="modal">
-        {compact ? (
-          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Sign In">
-            <LogIn className="h-4 w-4" strokeWidth={1.5} />
+    if (compact) {
+      return (
+        <div className="flex flex-col items-center gap-1">
+          <SignInButton mode="modal">
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Sign In">
+              <LogIn className="h-4 w-4" strokeWidth={1.5} />
+            </Button>
+          </SignInButton>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Sign Up"
+            onClick={handleSignUp}
+          >
+            <UserPlus className="h-4 w-4" strokeWidth={1.5} />
           </Button>
-        ) : (
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-1.5 w-full">
+        <SignInButton mode="modal">
           <Button variant="default" size="sm" className="gap-1.5 h-8 w-full">
             <LogIn className="h-3.5 w-3.5" strokeWidth={1.5} />
             Sign In
           </Button>
-        )}
-      </SignInButton>
+        </SignInButton>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5 h-8 w-full"
+          onClick={handleSignUp}
+        >
+          <UserPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
+          Sign Up
+        </Button>
+      </div>
     );
   }
 
   return compact ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="h-8 w-8"
-      aria-label="Sign In"
-      onClick={openSignIn}
-    >
-      <LogIn className="h-4 w-4" strokeWidth={1.5} />
-    </Button>
+    <div className="flex flex-col items-center gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        aria-label="Sign In"
+        onClick={openSignIn}
+      >
+        <LogIn className="h-4 w-4" strokeWidth={1.5} />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        aria-label="Sign Up"
+        onClick={handleSignUp}
+      >
+        <UserPlus className="h-4 w-4" strokeWidth={1.5} />
+      </Button>
+    </div>
   ) : (
-    <Button
-      type="button"
-      variant="default"
-      size="sm"
-      className="gap-1.5 h-8 w-full"
-      onClick={openSignIn}
-    >
-      <LogIn className="h-3.5 w-3.5" strokeWidth={1.5} />
-      Sign In
-    </Button>
+    <div className="flex flex-col gap-1.5 w-full">
+      <Button
+        type="button"
+        variant="default"
+        size="sm"
+        className="gap-1.5 h-8 w-full"
+        onClick={openSignIn}
+      >
+        <LogIn className="h-3.5 w-3.5" strokeWidth={1.5} />
+        Sign In
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-1.5 h-8 w-full"
+        onClick={handleSignUp}
+      >
+        <UserPlus className="h-3.5 w-3.5" strokeWidth={1.5} />
+        Sign Up
+      </Button>
+    </div>
   );
 }

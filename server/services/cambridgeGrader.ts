@@ -1,14 +1,12 @@
 import { z } from "zod";
-import { getGeminiClient } from "../lib/geminiClient.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiJsonWithRotation } from "../lib/geminiExecutor.js";
 import {
-  discoverLiveFallbackModels,
-  getGeminiFallbackModels,
   getGeminiModelAppeal,
   getGeminiModelGrader,
 } from "../config/models.js";
 import { fetchUserAnswerImages, type InlineImagePart } from "./r2MediaService.js";
 import { loadPaperQpContext, type QuestionPaperContext } from "./qpContextService.js";
-import { logGeminiUsage } from "./usageLogger.js";
 import type { PaperRecord, QuestionRecord } from "../routes/papers.js";
 import type { QuestionResponseRecord } from "../routes/attempts.js";
 
@@ -345,153 +343,6 @@ function buildMultimodalParts(
   return parts;
 }
 
-function isTransientOverloadError(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const status = "status" in err ? (err as { status?: number }).status : undefined;
-  const msg = "message" in err && typeof (err as { message?: unknown }).message === "string"
-    ? (err as { message: string }).message
-    : "";
-  // Offline DNS failures ("fetch failed" / ENOTFOUND) are not transient server load spikes
-  if (msg.includes("fetch failed") || msg.includes("ENOTFOUND")) {
-    return false;
-  }
-  return (
-    status === 503 ||
-    status === 429 ||
-    msg.includes("UNAVAILABLE") ||
-    msg.includes("high demand") ||
-    msg.includes("RESOURCE_EXHAUSTED")
-  );
-}
-
-function isRetryableModelError(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const status = "status" in err ? (err as { status?: number }).status : undefined;
-  const msg = "message" in err && typeof (err as { message?: unknown }).message === "string"
-    ? (err as { message: string }).message
-    : "";
-  return (
-    status === 404 ||
-    status === 503 ||
-    status === 429 ||
-    msg.includes("NOT_FOUND") ||
-    msg.includes("not found for API version") ||
-    msg.includes("UNAVAILABLE") ||
-    msg.includes("high demand") ||
-    msg.includes("fetch failed")
-  );
-}
-
-function delayMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Calls Gemini with structured JSON schema, Zod validation (+ 1 retry on schema mismatch),
- * jittered backoff on HTTP 503/429 spikes, static fallback models, and live model discovery.
- */
-async function generateValidatedWithRetry<TSchema extends z.ZodTypeAny>(params: {
-  userId: string;
-  endpoint: string;
-  model: string;
-  parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>;
-  schema: TSchema;
-  systemInstruction: string;
-}): Promise<{ parsed: z.infer<TSchema>; modelUsed: string }> {
-  const gemini = getGeminiClient();
-  if (!gemini) {
-    throw new Error("Gemini client not configured");
-  }
-
-  const jsonSchema = z.toJSONSchema(params.schema);
-  const triedModels = new Set<string>();
-  const initialCandidates = getGeminiFallbackModels(params.model);
-  let lastError: unknown = null;
-
-  const tryCandidateList = async (
-    candidates: string[],
-  ): Promise<{ parsed: z.infer<TSchema>; modelUsed: string } | null> => {
-    for (const activeModel of candidates) {
-      if (triedModels.has(activeModel)) continue;
-      triedModels.add(activeModel);
-
-      let modelUnavailable = false;
-      let overloadRetriesLeft = 1;
-
-      for (let attemptIdx = 0; attemptIdx < 2; attemptIdx++) {
-        const attemptParts =
-          attemptIdx === 0
-            ? params.parts
-            : [
-                ...params.parts,
-                {
-                  text: `\n\nPREVIOUS OUTPUT FAILED SCHEMA VALIDATION (${
-                    lastError instanceof Error ? lastError.message : "Invalid JSON structure"
-                  }). Output ONLY valid JSON matching the exact required schema.`,
-                },
-              ];
-
-        try {
-          const aiRes = await gemini.models.generateContent({
-            model: activeModel,
-            contents: [{ role: "user", parts: attemptParts }],
-            config: {
-              systemInstruction: params.systemInstruction,
-              temperature: 0.1,
-              responseMimeType: "application/json",
-              responseJsonSchema: jsonSchema,
-            },
-          });
-
-          await logGeminiUsage({
-            userId: params.userId,
-            endpoint: params.endpoint,
-            modelUsed: activeModel,
-            usageMetadata: aiRes.usageMetadata,
-          });
-
-          const rawText = aiRes.text ?? "";
-          const parsedJson: unknown = JSON.parse(rawText);
-          return {
-            parsed: params.schema.parse(parsedJson),
-            modelUsed: activeModel,
-          };
-        } catch (err) {
-          lastError = err;
-          if (isTransientOverloadError(err) && overloadRetriesLeft > 0) {
-            overloadRetriesLeft -= 1;
-            const jitter = Math.floor(Math.random() * 350);
-            await delayMs(650 + jitter);
-            attemptIdx -= 1; // retry same attemptIdx after transient 503/429 backoff
-            continue;
-          }
-          if (isRetryableModelError(err)) {
-            modelUnavailable = true;
-            break;
-          }
-        }
-      }
-
-      if (!modelUnavailable) {
-        break;
-      }
-    }
-    return null;
-  };
-
-  const firstPass = await tryCandidateList(initialCandidates);
-  if (firstPass) return firstPass;
-
-  // Discover active generateContent models on this API key if static candidates were unavailable
-  if (lastError && isRetryableModelError(lastError)) {
-    const discovered = await discoverLiveFallbackModels(gemini);
-    const secondPass = await tryCandidateList(discovered);
-    if (secondPass) return secondPass;
-  }
-
-  throw lastError instanceof Error ? lastError : new Error("Failed Zod validation after retry");
-}
-
 function deterministicFallbackStructuredGrade(
   question: QuestionRecord,
   studentText: string,
@@ -662,10 +513,9 @@ export async function gradeStructuredQuestion(params: {
   // Fetch images securely from R2 / local dev storage (enforces user ownership)
   const images = await fetchUserAnswerImages(userId, objectKeys);
 
-  const gemini = getGeminiClient();
   const graderModel = getGeminiModelGrader();
 
-  if (!gemini) {
+  if (!hasConfiguredGeminiKeys()) {
     return deterministicFallbackStructuredGrade(question, studentText, images.length > 0);
   }
 
@@ -689,13 +539,15 @@ export async function gradeStructuredQuestion(params: {
 
   const parts = buildMultimodalParts(promptText, images, qpContext);
 
-  const { parsed: validated, modelUsed } = await generateValidatedWithRetry({
+  const { parsed: validated, modelUsed } = await executeGeminiJsonWithRotation({
     userId,
     endpoint: "POST /api/attempts/:id/grade",
-    model: graderModel,
+    primaryModel: graderModel,
     parts,
     schema: MarkBreakdownSchema,
     systemInstruction: CAMBRIDGE_EXAMINER_SYSTEM_PROMPT,
+    temperature: 0.1,
+    useLiveDiscovery: true,
   });
 
   const reconciled = reconcileMarkBreakdown(validated, question.max_marks);
@@ -734,10 +586,9 @@ export async function appealQuestionResponse(params: {
   const images = await fetchUserAnswerImages(userId, objectKeys);
   const previousMarks = response.earned_marks ?? 0;
 
-  const gemini = getGeminiClient();
   const appealModel = getGeminiModelAppeal();
 
-  if (!gemini) {
+  if (!hasConfiguredGeminiKeys()) {
     const existingBreakdown = (response.mark_breakdown as MarkBreakdown | null) ??
       deterministicFallbackStructuredGrade(question, studentText, images.length > 0).mark_breakdown;
     const preservedResult: StructuredGradeResult = {
@@ -794,13 +645,15 @@ Instructions for Senior Re-Marking Examiner:
 
   const parts = buildMultimodalParts(appealPrompt, images, qpContext);
 
-  const { parsed: validatedAppeal, modelUsed } = await generateValidatedWithRetry({
+  const { parsed: validatedAppeal, modelUsed } = await executeGeminiJsonWithRotation({
     userId,
     endpoint: "POST /api/responses/:id/appeal",
-    model: appealModel,
+    primaryModel: appealModel,
     parts,
     schema: AppealBreakdownSchema,
     systemInstruction: CAMBRIDGE_EXAMINER_SYSTEM_PROMPT,
+    temperature: 0.1,
+    useLiveDiscovery: true,
   });
 
   const reconciled = reconcileMarkBreakdown(validatedAppeal, question.max_marks);

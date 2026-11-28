@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils.ts";
+import "@/styles/nav-icons.css";
 
 export interface AnimatedIconProps {
   className?: string;
@@ -43,9 +44,9 @@ export function AnimatedPapersIcon({ className }: AnimatedIconProps) {
     >
       <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
       <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="M10 9H8" className="nav-doc-line nav-doc-line-1" />
-      <path d="M16 13H8" className="nav-doc-line nav-doc-line-2" />
-      <path d="M16 17H8" className="nav-doc-line nav-doc-line-3" />
+      <path d="M10 9H8" pathLength={1} className="nav-doc-line nav-doc-line-1" />
+      <path d="M16 13H8" pathLength={1} className="nav-doc-line nav-doc-line-2" />
+      <path d="M16 17H8" pathLength={1} className="nav-doc-line nav-doc-line-3" />
     </svg>
   );
 }

@@ -143,6 +143,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
 
   * {
@@ -168,169 +171,12 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.safe-px {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
 .touch-target {
   min-width: 44px;
   min-height: 44px;
-}
-
-/* Claude-style multi-part sidebar icon animations (outer frames stay grounded) */
-.nav-anim-icon .nav-tile {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.nav-anim-icon .nav-doc-line {
-  stroke-dasharray: 10;
-  stroke-dashoffset: 0;
-}
-
-.nav-anim-icon .nav-pen-group {
-  transform-box: fill-box;
-  transform-origin: 20% 20%;
-}
-
-.nav-anim-icon .nav-archive-lid,
-.nav-anim-icon .nav-archive-slot {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nav-anim-icon.nav-rotate-ccw {
-  transform-origin: center;
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.nav-anim-icon .nav-bar {
-  transform-box: fill-box;
-  transform-origin: bottom;
-}
-
-.nav-anim-icon.nav-gear-spin {
-  transform-origin: center;
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes navTileCascade {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  45% {
-    transform: scale(0.8);
-    opacity: 0.65;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes navDocDraw {
-  0% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  35% {
-    stroke-dashoffset: 10;
-    opacity: 0.3;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-}
-
-@keyframes navPenStroke {
-  0% {
-    transform: rotate(0deg) translate(0, 0);
-  }
-  32% {
-    transform: rotate(-10deg) translate(-0.8px, 0.8px);
-  }
-  68% {
-    transform: rotate(5deg) translate(0.5px, -0.4px);
-  }
-  100% {
-    transform: rotate(0deg) translate(0, 0);
-  }
-}
-
-@keyframes navBarPulse {
-  0% {
-    transform: scaleY(1);
-  }
-  35% {
-    transform: scaleY(0.32);
-  }
-  100% {
-    transform: scaleY(1);
-  }
-}
-
-.group\/nav:hover .nav-tile-1,
-.group\/mnav:hover .nav-tile-1 {
-  animation: navTileCascade 420ms cubic-bezier(0.22, 1, 0.36, 1) 0ms 1;
-}
-.group\/nav:hover .nav-tile-2,
-.group\/mnav:hover .nav-tile-2 {
-  animation: navTileCascade 420ms cubic-bezier(0.22, 1, 0.36, 1) 50ms 1;
-}
-.group\/nav:hover .nav-tile-3,
-.group\/mnav:hover .nav-tile-3 {
-  animation: navTileCascade 420ms cubic-bezier(0.22, 1, 0.36, 1) 100ms 1;
-}
-.group\/nav:hover .nav-tile-4,
-.group\/mnav:hover .nav-tile-4 {
-  animation: navTileCascade 420ms cubic-bezier(0.22, 1, 0.36, 1) 150ms 1;
-}
-
-.group\/nav:hover .nav-doc-line-1,
-.group\/mnav:hover .nav-doc-line-1 {
-  animation: navDocDraw 450ms cubic-bezier(0.22, 1, 0.36, 1) 0ms 1;
-}
-.group\/nav:hover .nav-doc-line-2,
-.group\/mnav:hover .nav-doc-line-2 {
-  animation: navDocDraw 450ms cubic-bezier(0.22, 1, 0.36, 1) 70ms 1;
-}
-.group\/nav:hover .nav-doc-line-3,
-.group\/mnav:hover .nav-doc-line-3 {
-  animation: navDocDraw 450ms cubic-bezier(0.22, 1, 0.36, 1) 140ms 1;
-}
-
-.group\/nav:hover .nav-pen-group,
-.group\/mnav:hover .nav-pen-group {
-  animation: navPenStroke 420ms cubic-bezier(0.22, 1, 0.36, 1) 1;
-}
-
-.group\/nav:hover .nav-archive-lid,
-.group\/mnav:hover .nav-archive-lid {
-  transform: translateY(-2.2px);
-}
-.group\/nav:hover .nav-archive-slot,
-.group\/mnav:hover .nav-archive-slot {
-  transform: translateY(0.8px);
-}
-
-.group\/nav:hover .nav-rotate-ccw,
-.group\/mnav:hover .nav-rotate-ccw {
-  transform: rotate(-90deg);
-}
-
-.group\/nav:hover .nav-bar-1,
-.group\/mnav:hover .nav-bar-1 {
-  animation: navBarPulse 440ms cubic-bezier(0.22, 1, 0.36, 1) 0ms 1;
-}
-.group\/nav:hover .nav-bar-2,
-.group\/mnav:hover .nav-bar-2 {
-  animation: navBarPulse 440ms cubic-bezier(0.22, 1, 0.36, 1) 65ms 1;
-}
-.group\/nav:hover .nav-bar-3,
-.group\/mnav:hover .nav-bar-3 {
-  animation: navBarPulse 440ms cubic-bezier(0.22, 1, 0.36, 1) 130ms 1;
-}
-
-.group\/nav:hover .nav-gear-spin,
-.group\/mnav:hover .nav-gear-spin {
-  transform: rotate(90deg);
 }

@@ -5,7 +5,8 @@ import { authMiddleware, getAuthenticatedUser, type AuthContext } from "../middl
 import { aiRateLimitMiddleware } from "../middleware/aiRateLimit.js";
 import { formatErrorEnvelope } from "../lib/errors.js";
 import { listPaperQuestions, listUserPapers } from "./papers.js";
-import { getGeminiClient } from "../lib/geminiClient.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiTextWithRotation } from "../lib/geminiExecutor.js";
 import { getGeminiModelLite } from "../config/models.js";
 import {
   getAttemptWithContext,
@@ -16,7 +17,6 @@ import {
   updateAttemptRecord,
 } from "../repositories/gradingRepository.js";
 import { runAttemptGradingPipeline } from "../services/gradingPipeline.js";
-import { logGeminiUsage } from "../services/usageLogger.js";
 
 export interface AttemptRecord {
   id: string;
@@ -344,11 +344,9 @@ attemptRoutes.post("/:id/hint", async (c) => {
 
   // Generate Socratic Hint using GEMINI_MODEL_LITE or smart fallback
   let hint = "";
-  const gemini = getGeminiClient();
 
-  if (gemini) {
+  if (hasConfiguredGeminiKeys()) {
     try {
-      const model = getGeminiModelLite();
       const prompt = `You are a Senior Cambridge International Examiner and Physics/Maths/CS Teacher.
 A student is currently stuck on Cambridge past paper Question ${question.question_number} (${question.topic_tag}).
 
@@ -369,19 +367,15 @@ CRITICAL RULES:
 2. NEVER reveal the final numerical answer, final algebraic form, or quote the exact mark scheme sentence.
 3. Ask a guiding question or point to the underlying physical principle/formula they should consider next.`;
 
-      const response = await gemini.models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-      });
-
-      await logGeminiUsage({
+      const response = await executeGeminiTextWithRotation({
         userId: user.id,
         endpoint: "POST /api/attempts/:id/hint",
-        modelUsed: model,
-        usageMetadata: response.usageMetadata,
+        primaryModel: getGeminiModelLite(),
+        parts: [{ text: prompt }],
+        preferLite: true,
       });
 
-      hint = response.text?.trim() || "";
+      hint = response.text.trim();
     } catch {
       // Fall through to fallback
     }

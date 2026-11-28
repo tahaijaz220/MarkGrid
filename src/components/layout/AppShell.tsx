@@ -169,12 +169,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="flex h-screen w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      <div className="flex h-dvh w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
         {/* DESKTOP FIXED SIDEBAR (>= 768px) */}
         <aside
           className={cn(
-            "group/sidebar hidden md:flex h-full shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[width] duration-150 ease-out z-30 select-none",
-            collapsed ? "w-14" : "w-56",
+            "group/sidebar hidden md:flex h-full min-h-0 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[width] duration-150 ease-out z-30 select-none",
+            collapsed ? "w-14" : "w-52 lg:w-56",
           )}
         >
           {/* Brand Header */}
@@ -203,12 +203,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setSidebarCollapsed(true)}
-                  className="group/toggle rounded p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] transition-colors"
+                  className="group/toggle rounded p-2 text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] transition-colors"
                   aria-label="Collapse sidebar"
                   title="Collapse sidebar"
                 >
                   <PanelLeftClose
-                    className="h-4 w-4 transition-transform duration-150 group-hover/toggle:-translate-x-0.5"
+                    className="h-4 w-4 transition-transform duration-300 ease-out group-hover/toggle:-translate-x-0.5"
                     strokeWidth={1.5}
                   />
                 </button>
@@ -251,7 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <span className="flex items-center gap-1.5">
                   <Search
-                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover/search:scale-110"
+                    className="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover/search:scale-110"
                     strokeWidth={1.5}
                   />
                   <span>Quick jump...</span>
@@ -273,7 +273,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="group/search mx-auto flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] transition-colors"
                   >
                     <Search
-                      className="h-4 w-4 transition-transform duration-150 group-hover/search:scale-110"
+                      className="h-4 w-4 transition-transform duration-300 ease-out group-hover/search:scale-110"
                       strokeWidth={1.5}
                     />
                   </button>
@@ -286,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Navigation Links */}
-          <nav className="flex flex-col gap-1 p-2 shrink-0">
+          <nav className="flex flex-col gap-1 p-2 shrink-0 min-h-0 max-h-full overflow-y-auto">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = isNavItemActive(item);
@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           {/* Footer Area: Auth, Theme Toggle, Expand Button */}
-          <div className="shrink-0 border-t border-[var(--border-hairline)] p-2">
+          <div className="shrink-0 border-t border-[var(--border-hairline)] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-col gap-1.5">
               {/* Auth Control in Sidebar */}
               <div className={cn(collapsed && "flex justify-center")}>
@@ -379,7 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         aria-label="Open sidebar"
                       >
                         <PanelLeftOpen
-                          className="h-4 w-4 transition-transform duration-150 group-hover/expand:translate-x-0.5"
+                          className="h-4 w-4 transition-transform duration-300 ease-out group-hover/expand:translate-x-0.5"
                           strokeWidth={1.5}
                         />
                       </button>
@@ -395,19 +395,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* MAIN CONTENT WRAPPER */}
-        <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+        <div className="flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
           {/* MOBILE TOP BAR (< 768px, hidden while solving an active paper) */}
           {!isSolvingActivePaper && (
-            <header className="flex min-h-12 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-1.5 md:hidden safe-pt">
-              <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] font-mono text-[11px] font-semibold">
+            <header className="flex min-h-12 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 md:hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] font-mono text-[11px] font-semibold">
                   M
                 </div>
-                <span className="text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
+                <span className="truncate text-xs font-semibold tracking-tight text-[var(--ink-primary)]">
                   {currentNav?.name ?? "MarkGrid"}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <AuthModal />
                 <ThemeToggle variant="ghost" />
               </div>
@@ -418,7 +418,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main
             className={cn(
               "flex-1 min-h-0 overflow-y-auto md:pb-0",
-              !isSolvingActivePaper && "pb-20",
+              !isSolvingActivePaper && "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]",
             )}
           >
             {children}
@@ -428,7 +428,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!isSolvingActivePaper && (
             <nav
               aria-label="Mobile Navigation"
-              className="fixed bottom-0 left-0 right-0 z-40 flex min-h-14 items-center justify-around border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1 md:hidden safe-pb"
+              className="fixed bottom-0 left-0 right-0 z-40 flex min-h-14 items-center justify-around border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:hidden overflow-x-auto"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;

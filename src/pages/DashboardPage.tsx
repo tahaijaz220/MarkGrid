@@ -23,6 +23,7 @@ import {
   fetchStudentProfile,
   type StudentProfile,
 } from "@/lib/studentProfile.ts";
+import { getSyllabusById } from "../../shared/examSchedule.ts";
 import { GAP_LABELS, type GapCategory } from "@/components/review/types.ts";
 
 interface RecentAttemptItem {
@@ -73,48 +74,60 @@ function getTimeGreeting(): string {
 
 export function DashboardPage() {
   const { user, openSignIn } = useAuth();
-  const [recentAttempts, setRecentAttempts] = useState<RecentAttemptItem[]>([]);
-  const [paperCodeMap, setPaperCodeMap] = useState<Map<string, string>>(() => new Map());
-  const [papersCount, setPapersCount] = useState(0);
-  const [analytics, setAnalytics] = useState<DashboardAnalyticsSnippet | null>(null);
-  const [redemption, setRedemption] = useState<RedemptionSummarySnippet | null>(null);
-  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [telemetry, setTelemetry] = useState<{
+    userId: string;
+    recentAttempts: RecentAttemptItem[];
+    paperCodeMap: Map<string, string>;
+    papersCount: number;
+    analytics: DashboardAnalyticsSnippet | null;
+    redemption: RedemptionSummarySnippet | null;
+    subjects: SubjectItem[];
+  } | null>(null);
 
-  const [profile, setProfile] = useState<StudentProfile>(DEFAULT_STUDENT_PROFILE);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileState, setProfileState] = useState<{
+    key: string | null;
+    profile: StudentProfile;
+  }>({ key: null, profile: DEFAULT_STUDENT_PROFILE });
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  const profileKey = user?.id ?? "anon";
+  const profile = profileState.profile;
+  const profileLoaded = profileState.key === profileKey;
+
+  const activeTelemetry = user && telemetry?.userId === user.id ? telemetry : null;
+  const recentAttempts = activeTelemetry?.recentAttempts ?? [];
+  const paperCodeMap = activeTelemetry?.paperCodeMap ?? new Map<string, string>();
+  const papersCount = activeTelemetry?.papersCount ?? 0;
+  const analytics = activeTelemetry?.analytics ?? null;
+  const redemption = activeTelemetry?.redemption ?? null;
+  const subjects = activeTelemetry?.subjects ?? [];
 
   // Load student profile & auto-open onboarding once for first-time signed-in users
   useEffect(() => {
     let cancelled = false;
-    setProfileLoaded(false);
 
     fetchStudentProfile(user?.id)
       .then((loaded) => {
         if (cancelled) return;
-        setProfile(loaded);
-        setProfileLoaded(true);
+        setProfileState({ key: profileKey, profile: loaded });
         if (user && !loaded.onboarding_completed) {
           setOnboardingOpen(true);
         }
       })
       .catch(() => {
-        if (!cancelled) setProfileLoaded(true);
+        if (!cancelled) {
+          setProfileState((prev) => ({ key: profileKey, profile: prev.profile }));
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [profileKey, user]);
 
   // Load live study telemetry when signed in
   useEffect(() => {
     if (!user) {
-      setRecentAttempts([]);
-      setAnalytics(null);
-      setRedemption(null);
-      setSubjects([]);
-      setPapersCount(0);
       return;
     }
 
@@ -127,12 +140,15 @@ export function DashboardPage() {
       apiClient.get<{ subjects: SubjectItem[] }>("/api/subjects").catch(() => ({ subjects: [] })),
     ]).then(([attRes, papRes, analyticsRes, redemptionRes, subRes]) => {
       if (cancelled) return;
-      setRecentAttempts((attRes.attempts ?? []).slice(0, 4));
-      setPapersCount((papRes.papers ?? []).length);
-      setPaperCodeMap(new Map((papRes.papers ?? []).map((p) => [p.id, p.paper_code])));
-      setAnalytics(analyticsRes);
-      setRedemption(redemptionRes);
-      setSubjects(subRes.subjects ?? []);
+      setTelemetry({
+        userId: user.id,
+        recentAttempts: (attRes.attempts ?? []).slice(0, 4),
+        papersCount: (papRes.papers ?? []).length,
+        paperCodeMap: new Map((papRes.papers ?? []).map((p) => [p.id, p.paper_code])),
+        analytics: analyticsRes,
+        redemption: redemptionRes,
+        subjects: subRes.subjects ?? [],
+      });
     });
 
     return () => {
@@ -148,11 +164,15 @@ export function DashboardPage() {
   const questionsSolved = useMemo(() => {
     if (!analytics?.weakestTopics) return 0;
     return analytics.weakestTopics.reduce((sum, topic) => sum + topic.questionsCount, 0);
-  }, [analytics?.weakestTopics]);
+  }, [analytics]);
 
   const weakestTopic = analytics?.weakestTopics?.[0] ?? null;
   const studentDisplayName =
     profile.display_name.trim() || user?.fullName?.split(" ")[0] || "";
+  const syllabusEntry = useMemo(
+    () => getSyllabusById(profile.syllabus),
+    [profile.syllabus],
+  );
 
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 space-y-6">
@@ -160,7 +180,9 @@ export function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-            {profile.study_level} &middot; {profile.exam_series}
+            {syllabusEntry.shortName} &middot; {profile.study_level} &middot; {profile.exam_series}
+            {profile.city ? ` · ${profile.city}` : ""}
+            {profile.school ? ` · ${profile.school}` : ""}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">
             {studentDisplayName
@@ -168,7 +190,7 @@ export function DashboardPage() {
               : "MarkGrid Workspace"}
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Cambridge A-Level past paper solving, red-pen grading, and gap diagnostics.
+            {syllabusEntry.name} past paper solving, red-pen grading, and gap diagnostics.
           </p>
         </div>
 
@@ -183,6 +205,11 @@ export function DashboardPage() {
             <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.5} />
             Personalize
           </Button>
+          <Link to="/onboarding">
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs">
+              Recalibrate Setup
+            </Button>
+          </Link>
           <Link to="/solve">
             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
               <PenTool className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -245,6 +272,13 @@ export function DashboardPage() {
               Target {profile.target_grade}
             </Badge>
           </div>
+          {(profile.city || profile.school || profile.syllabus) && (
+            <p className="mt-1.5 truncate text-[10px] text-[var(--ink-muted)]">
+              {[syllabusEntry.shortName, profile.city, profile.school]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </button>
 
         {/* Questions Solved */}
@@ -415,11 +449,17 @@ export function DashboardPage() {
         initialProfile={profile}
         existingSubjects={subjects}
         onCompleted={(next) => {
-          setProfile(next);
+          setProfileState({ key: profileKey, profile: next });
           if (user) {
             apiClient
               .get<{ subjects: SubjectItem[] }>("/api/subjects")
-              .then((res) => setSubjects(res.subjects ?? []))
+              .then((res) =>
+                setTelemetry((prev) =>
+                  prev && prev.userId === user.id
+                    ? { ...prev, subjects: res.subjects ?? [] }
+                    : prev,
+                ),
+              )
               .catch(() => {});
           }
         }}

@@ -19,6 +19,14 @@ export interface StudentProfileRecord {
   weekly_paper_goal: number;
   preferred_input_mode: "canvas" | "photo" | "typed";
   onboarding_completed: boolean;
+  city: string;
+  exam_zone: string;
+  syllabus: string;
+  school: string;
+  exam_window_end: string | null;
+  registration_deadline: string | null;
+  results_date: string | null;
+  selected_subject_codes: string[];
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +43,14 @@ const UpdateProfileSchema = z.object({
   weekly_paper_goal: z.number().int().min(1).max(30).default(3),
   preferred_input_mode: z.enum(["canvas", "photo", "typed"]).default("canvas"),
   onboarding_completed: z.boolean().default(true),
+  city: z.string().trim().max(100).default(""),
+  exam_zone: z.string().trim().max(40).default("Zone 4"),
+  syllabus: z.string().trim().max(40).default("caie-alevel"),
+  school: z.string().trim().max(140).default(""),
+  exam_window_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  registration_deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  results_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  selected_subject_codes: z.array(z.string().trim().min(1).max(20)).max(20).default(["9709", "9702"]),
 });
 
 function buildDefaultProfile(userId: string): StudentProfileRecord {
@@ -50,6 +66,14 @@ function buildDefaultProfile(userId: string): StudentProfileRecord {
     weekly_paper_goal: 3,
     preferred_input_mode: "canvas",
     onboarding_completed: false,
+    city: "",
+    exam_zone: "Zone 4",
+    syllabus: "caie-alevel",
+    school: "",
+    exam_window_end: "2027-06-11",
+    registration_deadline: "2027-02-21",
+    results_date: "2027-08-12",
+    selected_subject_codes: ["9709", "9702"],
     created_at: now,
     updated_at: now,
   };
@@ -67,16 +91,24 @@ profileRoutes.get("/", async (c) => {
   const user = getAuthenticatedUser(c);
 
   if (shouldUseR2Persistence()) {
-    const profile = await readR2Json<StudentProfileRecord>(
+    const rawProfile = await readR2Json<Partial<StudentProfileRecord>>(
       userDbKey(user.id, "profile.json"),
       buildDefaultProfile(user.id),
     );
+    const profile: StudentProfileRecord = {
+      ...buildDefaultProfile(user.id),
+      ...rawProfile,
+      user_id: user.id,
+    };
     devProfilesStore.set(user.id, profile);
     return c.json({ profile });
   }
 
+  const stored = devProfilesStore.get(user.id);
   return c.json({
-    profile: devProfilesStore.get(user.id) ?? buildDefaultProfile(user.id),
+    profile: stored
+      ? { ...buildDefaultProfile(user.id), ...stored, user_id: user.id }
+      : buildDefaultProfile(user.id),
   });
 });
 
@@ -105,6 +137,14 @@ profileRoutes.put("/", async (c) => {
     weekly_paper_goal: parsed.weekly_paper_goal,
     preferred_input_mode: parsed.preferred_input_mode,
     onboarding_completed: parsed.onboarding_completed,
+    city: parsed.city,
+    exam_zone: parsed.exam_zone,
+    syllabus: parsed.syllabus,
+    school: parsed.school,
+    exam_window_end: parsed.exam_window_end ?? null,
+    registration_deadline: parsed.registration_deadline ?? null,
+    results_date: parsed.results_date ?? null,
+    selected_subject_codes: parsed.selected_subject_codes,
     created_at: existing?.created_at ?? now,
     updated_at: now,
   };

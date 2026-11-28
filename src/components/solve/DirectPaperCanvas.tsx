@@ -1,5 +1,14 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { uploadFileToR2 } from "@/lib/uploadFile.ts";
+import {
+  attachNonPassiveTouchGuard,
+  getCanvasTouchAction,
+  isPenPointer,
+  rescaleStroke,
+  rescaleStrokes,
+  shouldIgnorePointerForDrawing,
+  shouldPreventNativeTouch,
+} from "@/lib/pointerInput.ts";
 
 export type StylusTool = "pen" | "highlighter" | "eraser";
 
@@ -61,8 +70,27 @@ export function DirectPaperCanvas({
   const [redoStack, setRedoStack] = useState<InkStroke[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const currentStrokeRef = useRef<InkStroke | null>(null);
+  const activePenPointerIdRef = useRef<number | null>(null);
+  const palmRejectionRef = useRef<boolean>(palmRejection);
+  useEffect(() => {
+    palmRejectionRef.current = palmRejection;
+  }, [palmRejection]);
+  const prevSizeRef = useRef<{ width: number; height: number }>({ width, height });
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtyRef = useRef(false);
+
+  // Prevent iPadOS Safari/WebKit from scrolling ancestor containers when writing with Apple Pencil
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    return attachNonPassiveTouchGuard(canvas, (e) =>
+      shouldPreventNativeTouch({
+        palmRejection: palmRejectionRef.current,
+        touches: e.touches,
+        activePenPointerId: activePenPointerIdRef.current,
+      }),
+    );
+  }, []);
 
   // Keep strokesRef synchronized for async auto-save timeouts and page persistence
   useEffect(() => {
@@ -70,7 +98,7 @@ export function DirectPaperCanvas({
     onStrokesChange?.(strokes);
   }, [strokes, onStrokesChange]);
 
-  // Redraw all strokes on the transparent overlay
+  // Redraw all strokes on the transparent overlay (reads strokesRef so synchronous size changes redraw immediately)
   const redrawCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -79,8 +107,8 @@ export function DirectPaperCanvas({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    for (const stroke of strokes) {
-      if (stroke.points.length < 2) continue;
+    for (const stroke of strokesRef.current) {
+      if (stroke.points.length === 0) continue;
 
       ctx.save();
       ctx.lineCap = "round";
@@ -100,6 +128,18 @@ export function DirectPaperCanvas({
         ctx.lineWidth = stroke.width;
       }
 
+      if (stroke.points.length === 1) {
+        const pt = stroke.points[0];
+        if (pt && stroke.tool !== "eraser") {
+          ctx.fillStyle = stroke.tool === "highlighter" ? "rgba(254, 240, 138, 0.45)" : stroke.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, Math.max(0.75, ctx.lineWidth / 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
       ctx.beginPath();
       const first = stroke.points[0]!;
       ctx.moveTo(first.x, first.y);
@@ -111,7 +151,7 @@ export function DirectPaperCanvas({
       ctx.stroke();
       ctx.restore();
     }
-  }, [strokes]);
+  }, []);
 
   // Handle external triggers (undo, redo, clear)
   const prevUndoRef = useRef(undoTrigger);
@@ -159,10 +199,27 @@ export function DirectPaperCanvas({
     }
   }, [clearTrigger]);
 
-  // Sync canvas dimensions
+  // Sync canvas dimensions and rescale stored ink proportionally on zoom
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || width <= 0 || height <= 0) return;
+
+    const prev = prevSizeRef.current;
+    if (prev.width > 0 && prev.height > 0 && (prev.width !== width || prev.height !== height)) {
+      const rescaled = rescaleStrokes(strokesRef.current, prev.width, prev.height, width, height);
+      strokesRef.current = rescaled;
+      setStrokes(rescaled);
+      if (currentStrokeRef.current) {
+        currentStrokeRef.current = rescaleStroke(
+          currentStrokeRef.current,
+          prev.width,
+          prev.height,
+          width,
+          height,
+        );
+      }
+    }
+    prevSizeRef.current = { width, height };
 
     canvas.width = width;
     canvas.height = height;
@@ -170,14 +227,21 @@ export function DirectPaperCanvas({
     canvas.style.height = `${height}px`;
 
     redrawCanvas();
-  }, [width, height, redrawCanvas]);
+  }, [width, height, strokes, redrawCanvas]);
 
   // Palm Rejection & Pointer Events
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     // PALM REJECTION CHECK:
     // If palmRejection is active, ignore touches (fingers/palms). Only allow stylus (pen) or mouse.
-    if (palmRejection && e.pointerType === "touch") {
+    if (shouldIgnorePointerForDrawing(e.pointerType, palmRejection)) {
       return;
+    }
+    if (activePenPointerIdRef.current !== null && !isPenPointer(e)) {
+      return;
+    }
+
+    if (isPenPointer(e)) {
+      activePenPointerIdRef.current = e.pointerId;
     }
 
     const canvas = canvasRef.current;
@@ -215,7 +279,10 @@ export function DirectPaperCanvas({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !currentStrokeRef.current) return;
-    if (palmRejection && e.pointerType === "touch") return;
+    if (shouldIgnorePointerForDrawing(e.pointerType, palmRejection)) return;
+    if (activePenPointerIdRef.current !== null && e.pointerId !== activePenPointerIdRef.current) {
+      return;
+    }
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -260,12 +327,17 @@ export function DirectPaperCanvas({
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activePenPointerIdRef.current === e.pointerId) {
+      activePenPointerIdRef.current = null;
+    }
     if (!isDrawing) return;
     setIsDrawing(false);
 
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {
       // Ignore pointer release failure
     }
@@ -393,9 +465,10 @@ export function DirectPaperCanvas({
       ref={canvasRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      className={`absolute inset-0 z-10 touch-none select-none ${
+      onPointerUp={finishStroke}
+      onPointerCancel={finishStroke}
+      onLostPointerCapture={finishStroke}
+      className={`absolute inset-0 z-10 select-none ${
         tool === "eraser"
           ? "cursor-cell"
           : tool === "highlighter"
@@ -403,8 +476,7 @@ export function DirectPaperCanvas({
           : "cursor-crosshair"
       }`}
       style={{
-        // touchAction: none ensures browser gestures (pinch-zoom, scroll) don't trigger when drawing with stylus
-        touchAction: palmRejection ? "pan-x pan-y" : "none",
+        touchAction: getCanvasTouchAction(palmRejection),
       }}
     />
   );

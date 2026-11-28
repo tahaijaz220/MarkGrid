@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { authMiddleware, getAuthenticatedUser, type AuthContext } from "../middleware/auth.js";
 import { getUserAiQuotaStatus } from "../middleware/aiRateLimit.js";
 import { listApiUsageLogs, type ApiUsageLogRecord } from "../repositories/gradingRepository.js";
+import { getGeminiKeyPoolStatus } from "../lib/geminiClient.js";
 
 export interface UsageModelBreakdownDto {
   modelUsed: string;
@@ -28,6 +29,7 @@ export interface MonthlyUsageSummaryDto {
     dailyLimit: number;
     dailyRemaining: number;
   };
+  keyPool: ReturnType<typeof getGeminiKeyPoolStatus>;
 }
 
 export const usageRoutes = new Hono<AuthContext>();
@@ -95,6 +97,7 @@ usageRoutes.get("/", async (c) => {
     byModel: Array.from(modelMap.values()).sort((a, b) => b.estimatedUsd - a.estimatedUsd),
     recentLogs: logs.slice(0, 15),
     rateLimit: getUserAiQuotaStatus(user.id, now.getTime()),
+    keyPool: getGeminiKeyPoolStatus(),
   };
 
   return c.json(dto);

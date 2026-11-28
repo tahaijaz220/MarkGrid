@@ -12,19 +12,25 @@ export function getGeminiModelAppeal(): string {
   return process.env.GEMINI_MODEL_APPEAL || "gemini-3.5-flash";
 }
 
-let cachedDiscoveredModels: { models: string[]; fetchedAt: number } | null = null;
+const cachedDiscoveredModelsByScope = new Map<
+  string,
+  { models: string[]; fetchedAt: number }
+>();
 
 /**
  * Discovers live generateContent-capable Flash/Pro models supported by the user's API key
- * (cached for 10 minutes) so transient 503/404 model spikes fall back to real live models.
+ * (cached for 10 minutes per cacheScopeKey) so transient 503/404 model spikes fall back to real live models.
  */
 export async function discoverLiveFallbackModels(
   gemini: GoogleGenAI,
   preferLite = false,
+  cacheScopeKey = "default",
 ): Promise<string[]> {
   const now = Date.now();
-  if (cachedDiscoveredModels && now - cachedDiscoveredModels.fetchedAt < 10 * 60 * 1000) {
-    return cachedDiscoveredModels.models;
+  const mapKey = `${cacheScopeKey}:${preferLite ? "lite" : "std"}`;
+  const cached = cachedDiscoveredModelsByScope.get(mapKey);
+  if (cached && now - cached.fetchedAt < 10 * 60 * 1000) {
+    return cached.models;
   }
 
   try {
@@ -63,15 +69,16 @@ export async function discoverLiveFallbackModels(
       return score(b) - score(a);
     });
 
-    cachedDiscoveredModels = { models: sorted.slice(0, 8), fetchedAt: now };
-    return cachedDiscoveredModels.models;
+    const topModels = sorted.slice(0, 8);
+    cachedDiscoveredModelsByScope.set(mapKey, { models: topModels, fetchedAt: now });
+    return topModels;
   } catch {
     return [];
   }
 }
 
 export function resetDiscoveredModelsCacheForTesting(): void {
-  cachedDiscoveredModels = null;
+  cachedDiscoveredModelsByScope.clear();
 }
 
 export function getGeminiFallbackModels(primaryModel: string): string[] {

@@ -1,0 +1,134 @@
+/* MarkGrid Landing Motion & Architectural Exam-Desk Styles */
+
+.landing-drafting-grid {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, var(--border-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-hairline) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: -1px -1px;
+}
+
+.landing-ruled-sheet {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 27px,
+    var(--border-hairline) 28px
+  );
+  background-size: 100% 28px;
+}
+
+/* Cursor-following drafting light & optical reticle */
+.landing-cursor-layer {
+  --cursor-x: -999px;
+  --cursor-y: -999px;
+  --cursor-opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+}
+
+.landing-cursor-glow {
+  position: absolute;
+  inset: 0;
+  opacity: var(--cursor-opacity);
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    420px circle at var(--cursor-x) var(--cursor-y),
+    rgba(37, 99, 235, 0.07),
+    rgba(5, 150, 105, 0.03) 38%,
+    transparent 70%
+  );
+}
+
+.dark .landing-cursor-glow {
+  background: radial-gradient(
+    440px circle at var(--cursor-x) var(--cursor-y),
+    rgba(56, 189, 248, 0.08),
+    rgba(52, 211, 153, 0.035) 38%,
+    transparent 70%
+  );
+}
+
+.landing-cursor-reticle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  opacity: var(--cursor-opacity);
+  transform: translate3d(
+    calc(var(--cursor-x) - 14px),
+    calc(var(--cursor-y) - 14px),
+    0
+  );
+  transition: opacity 200ms ease;
+  will-change: transform;
+}
+
+/* Magnetic CTA wrapper */
+.landing-magnetic {
+  --mag-x: 0px;
+  --mag-y: 0px;
+  display: inline-flex;
+  transform: translate3d(var(--mag-x), var(--mag-y), 0);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* 3D Perspective Stage */
+.landing-stage-3d {
+  perspective: 1400px;
+  perspective-origin: 50% 45%;
+}
+
+.landing-preserve-3d {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.landing-layer-3d {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+/* Examiner ink SVG stroke reveal */
+.landing-ink-stroke {
+  transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Reduced motion & coarse pointer fallbacks */
+@media (prefers-reduced-motion: reduce) {
+  .landing-cursor-layer {
+    display: none !important;
+  }
+
+  .landing-magnetic {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .landing-preserve-3d,
+  .landing-layer-3d {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .landing-ink-stroke {
+    transition: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .landing-cursor-layer {
+    display: none !important;
+  }
+
+  .landing-magnetic {
+    transform: none !important;
+  }
+}

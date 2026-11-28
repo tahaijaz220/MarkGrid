@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { getGeminiClient } from "../lib/geminiClient.js";
-import { getGeminiFallbackModels, getGeminiModelLite } from "../config/models.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiJsonWithRotation } from "../lib/geminiExecutor.js";
+import { getGeminiModelLite } from "../config/models.js";
 import { mapQuestionsToQpPages } from "../../shared/qpPageMapper.js";
-import { logGeminiUsage } from "./usageLogger.js";
 
 export interface ParsedQuestionRow {
   question_number: string;
@@ -205,9 +205,7 @@ export async function chunkStructuredPaper(
   erTextPages: string[] = [],
   userId?: string,
 ): Promise<ParsedQuestionRow[]> {
-  const gemini = getGeminiClient();
-
-  if (gemini) {
+  if (hasConfiguredGeminiKeys()) {
     const qpSample = qpTextPages
       .map((t, idx) => `=== PAGE ${idx + 1} ===\n${t}`)
       .join("\n\n")
@@ -239,44 +237,31 @@ MS Content:
 ${msSample}
 ${erSample ? `\nER Content:\n${erSample}` : ""}`;
 
-    for (const model of getGeminiFallbackModels(getGeminiModelLite())) {
-      try {
-        const response = await gemini.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-          },
-        });
+    try {
+      const { parsed: validated } = await executeGeminiJsonWithRotation({
+        userId,
+        endpoint: "POST /api/papers/ingest",
+        primaryModel: getGeminiModelLite(),
+        contents: prompt,
+        schema: z.array(ParsedQuestionSchema),
+        preferLite: true,
+        useLiveDiscovery: true,
+      });
 
-        if (userId) {
-          await logGeminiUsage({
-            userId,
-            endpoint: "POST /api/papers/ingest",
-            modelUsed: model,
-            usageMetadata: response.usageMetadata,
-          });
-        }
+      const ordered = validated.map((q, idx) => ({
+        ...q,
+        order_index: idx,
+      }));
 
-        const responseText = response.text || "[]";
-        const parsed = JSON.parse(responseText);
-        const validated = z.array(ParsedQuestionSchema).parse(parsed);
+      // Verify/repair page_numbers against actual QP pages so questions never collapse onto Page 1
+      const allOnPage1 =
+        qpTextPages.length > 2 &&
+        ordered.length > 2 &&
+        ordered.every((q) => q.page_numbers.length === 0 || (q.page_numbers.length === 1 && q.page_numbers[0] === 1));
 
-        const ordered = validated.map((q, idx) => ({
-          ...q,
-          order_index: idx,
-        }));
-
-        // Verify/repair page_numbers against actual QP pages so questions never collapse onto Page 1
-        const allOnPage1 =
-          qpTextPages.length > 2 &&
-          ordered.length > 2 &&
-          ordered.every((q) => q.page_numbers.length === 0 || (q.page_numbers.length === 1 && q.page_numbers[0] === 1));
-
-        return allOnPage1 ? mapQuestionsToQpPages(qpTextPages, ordered) : ordered;
-      } catch (err) {
-        console.warn(`Gemini structured chunker failed on ${model}:`, err);
-      }
+      return allOnPage1 ? mapQuestionsToQpPages(qpTextPages, ordered) : ordered;
+    } catch (err) {
+      console.warn("Gemini structured chunker failed:", err);
     }
   }
 

@@ -1,20 +1,28 @@
-import { GoogleGenAI } from "@google/genai";
-
-let genAiInstance: GoogleGenAI | null = null;
+import type { GoogleGenAI } from "@google/genai";
+import {
+  getGeminiKeyPoolStatus,
+  getNextHealthyGeminiClient,
+  hasConfiguredGeminiKeys,
+  resetGeminiKeyPoolForTesting,
+  setGeminiClientsForTesting,
+} from "./geminiKeyManager.js";
 
 export function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
-
-  if (!genAiInstance) {
-    genAiInstance = new GoogleGenAI({ apiKey });
-  }
-
-  return genAiInstance;
+  return getNextHealthyGeminiClient();
 }
 
 export function setGeminiClientForTesting(client: GoogleGenAI | null): void {
-  genAiInstance = client;
+  if (client === null) {
+    setGeminiClientsForTesting(null);
+    resetGeminiKeyPoolForTesting();
+    return;
+  }
+  setGeminiClientsForTesting([client]);
 }
+
+export {
+  getGeminiKeyPoolStatus,
+  hasConfiguredGeminiKeys,
+  resetGeminiKeyPoolForTesting,
+  setGeminiClientsForTesting,
+};

@@ -688,23 +688,23 @@ export function GradedPdfViewer({
           </div>
 
           {/* Stacked Paper Desk Viewport */}
-          <div className="overflow-auto bg-[var(--bg-canvas)] p-3 sm:p-4 flex justify-center min-h-[480px]">
+          <div className="overflow-auto bg-[var(--bg-canvas)] p-3 sm:p-4 flex min-h-[480px]">
             {isLoadingPdf && (
-              <div className="flex flex-col items-center justify-center p-16 text-xs text-[var(--ink-muted)] gap-2">
+              <div className="mx-auto flex flex-col items-center justify-center p-16 text-xs text-[var(--ink-muted)] gap-2">
                 <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.5} />
                 <span>Rendering Graded PDF & Teacher Red-Pen Marks...</span>
               </div>
             )}
 
             {pdfError && (
-              <div className="p-8 text-center text-xs text-[var(--mark-missed-fg)] max-w-sm my-auto">
+              <div className="mx-auto p-8 text-center text-xs text-[var(--mark-missed-fg)] max-w-sm my-auto">
                 <p className="font-semibold">Unable to load Question Paper PDF</p>
                 <p className="mt-1 text-[var(--ink-secondary)]">{pdfError}</p>
               </div>
             )}
 
             <div
-              className={`relative border border-[var(--border-strong)] bg-white select-none ${
+              className={`mx-auto shrink-0 relative border border-[var(--border-strong)] bg-white select-none ${
                 isLoadingPdf || pdfError ? "hidden" : "block"
               }`}
               style={{

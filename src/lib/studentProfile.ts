@@ -15,6 +15,14 @@ export interface StudentProfile {
   weekly_paper_goal: number;
   preferred_input_mode: PreferredInputMode;
   onboarding_completed: boolean;
+  city: string;
+  exam_zone: string;
+  syllabus: string;
+  school: string;
+  exam_window_end: string | null;
+  registration_deadline: string | null;
+  results_date: string | null;
+  selected_subject_codes: string[];
 }
 
 export const EXAM_SERIES_PRESETS: Array<{ label: string; defaultDate: string }> = [
@@ -34,6 +42,14 @@ export const DEFAULT_STUDENT_PROFILE: StudentProfile = {
   weekly_paper_goal: 3,
   preferred_input_mode: "canvas",
   onboarding_completed: false,
+  city: "",
+  exam_zone: "Zone 4",
+  syllabus: "caie-alevel",
+  school: "",
+  exam_window_end: "2027-06-11",
+  registration_deadline: "2027-02-21",
+  results_date: "2027-08-12",
+  selected_subject_codes: ["9709", "9702"],
 };
 
 function profileStorageKey(userId?: string | null): string {

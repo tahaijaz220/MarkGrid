@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { getGeminiClient } from "../lib/geminiClient.js";
-import { getGeminiFallbackModels, getGeminiModelLite } from "../config/models.js";
-import { logGeminiUsage } from "./usageLogger.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiJsonWithRotation } from "../lib/geminiExecutor.js";
+import { getGeminiModelLite } from "../config/models.js";
 import type { QuestionRecord } from "../routes/papers.js";
 import type { QuestionResponseRecord } from "../routes/attempts.js";
 import { ensureTeacherRedPenMarks, type MarkBreakdown } from "./cambridgeGrader.js";
@@ -83,14 +83,9 @@ export async function gradeMcqQuestion(params: {
   }
 
   // Wrong or flagged -> explain why the chosen distractor is wrong and why the correct option holds
-  const gemini = getGeminiClient();
-  const liteModel = getGeminiModelLite();
-
-  if (gemini) {
-    const candidateModels = getGeminiFallbackModels(liteModel);
-    for (const activeModel of candidateModels) {
-      try {
-        const prompt = `You are a Cambridge A-Level Paper 1 MCQ Examiner.
+  if (hasConfiguredGeminiKeys()) {
+    try {
+      const prompt = `You are a Cambridge A-Level Paper 1 MCQ Examiner.
 Question ${question.question_number} (${question.topic_tag})
 Official Mark Scheme Context: ${question.ms_text}
 Official Correct Option: ${correctOption || "Unknown"}
@@ -103,54 +98,44 @@ Explain concisely:
 2. Why the student's chosen distractor (${studentOption || "leaving it blank"}) is a common trap or misconception.
 3. Classify the likely gap_category.`;
 
-        const aiRes = await gemini.models.generateContent({
-          model: activeModel,
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          config: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(McqExplanationSchema),
-          },
-        });
+      const { parsed, modelUsed } = await executeGeminiJsonWithRotation({
+        userId,
+        endpoint: "POST /api/attempts/:id/grade (mcq-explain)",
+        primaryModel: getGeminiModelLite(),
+        parts: [{ text: prompt }],
+        schema: McqExplanationSchema,
+        temperature: 0.2,
+        preferLite: true,
+      });
 
-        await logGeminiUsage({
-          userId,
-          endpoint: "POST /api/attempts/:id/grade (mcq-explain)",
-          modelUsed: activeModel,
-          usageMetadata: aiRes.usageMetadata,
-        });
+      const fullFeedback = isCorrect
+        ? `Correct (${correctOption}) — Flagged Review: ${parsed.explanation}`
+        : `${parsed.explanation} Why ${studentOption || "blank"} is wrong: ${parsed.distractor_flaw}`;
 
-        const rawText = aiRes.text ?? "{}";
-        const parsed = McqExplanationSchema.parse(JSON.parse(rawText));
-        const fullFeedback = isCorrect
-          ? `Correct (${correctOption}) — Flagged Review: ${parsed.explanation}`
-          : `${parsed.explanation} Why ${studentOption || "blank"} is wrong: ${parsed.distractor_flaw}`;
+      const finalGap: QuestionResponseRecord["gap_category"] = isCorrect
+        ? "none"
+        : isAnswered
+          ? parsed.gap_category
+          : "skipped_working";
 
-        const finalGap: QuestionResponseRecord["gap_category"] = isCorrect
-          ? "none"
-          : isAnswered
-            ? parsed.gap_category
-            : "skipped_working";
+      const enrichedBreakdown: MarkBreakdown = {
+        ...baseBreakdown,
+        gap_category: finalGap,
+        feedback_text: fullFeedback,
+      };
+      enrichedBreakdown.red_pen_marks = ensureTeacherRedPenMarks(enrichedBreakdown, question);
 
-        const enrichedBreakdown: MarkBreakdown = {
-          ...baseBreakdown,
-          gap_category: finalGap,
-          feedback_text: fullFeedback,
-        };
-        enrichedBreakdown.red_pen_marks = ensureTeacherRedPenMarks(enrichedBreakdown, question);
-
-        return {
-          earned_marks: earnedMarks,
-          mark_breakdown: enrichedBreakdown,
-          missing_keywords: [],
-          gap_category: finalGap,
-          feedback_text: fullFeedback,
-          examiner_trap_note: question.er_commentary ?? null,
-          model_used: activeModel,
-        };
-      } catch (err) {
-        console.warn(`MCQ explanation via ${activeModel} failed, trying fallback:`, err);
-      }
+      return {
+        earned_marks: earnedMarks,
+        mark_breakdown: enrichedBreakdown,
+        missing_keywords: [],
+        gap_category: finalGap,
+        feedback_text: fullFeedback,
+        examiner_trap_note: question.er_commentary ?? null,
+        model_used: modelUsed,
+      };
+    } catch (err) {
+      console.warn("MCQ explanation failed, falling back to deterministic:", err);
     }
   }
 

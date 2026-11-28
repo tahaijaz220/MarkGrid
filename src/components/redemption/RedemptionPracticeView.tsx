@@ -361,7 +361,7 @@ export function RedemptionPracticeView({
 
   // Blank Practice Mode Workspace (ZERO previous answer or old feedback shown)
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] md:h-screen w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
       {/* Clean Top Bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
         <div className="flex items-center gap-3">
@@ -442,7 +442,7 @@ export function RedemptionPracticeView({
         />
 
         {/* Minimal Bottom Action Pill */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 max-w-[96vw] overflow-x-auto">
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 max-w-[calc(100vw-1rem)] overflow-x-auto">
           {item.paperType === "structured" ? (
             <>
               <button
@@ -540,7 +540,7 @@ export function RedemptionPracticeView({
           <div
             className={`${
               item.paperType === "mcq" && !activeDrawer ? "hidden" : "block"
-            } absolute bottom-16 right-4 z-30 w-[min(440px,92vw)] max-h-[65vh] overflow-y-auto rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4`}
+            } absolute bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] right-4 z-30 w-[min(440px,92vw)] max-h-[65dvh] overflow-y-auto rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4`}
           >
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-xs font-semibold text-[var(--ink-primary)]">

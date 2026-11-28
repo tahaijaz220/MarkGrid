@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { getGeminiClient } from "../lib/geminiClient.js";
+import { hasConfiguredGeminiKeys } from "../lib/geminiKeyManager.js";
+import { executeGeminiJsonWithRotation } from "../lib/geminiExecutor.js";
 import { getGeminiModelLite } from "../config/models.js";
-import { logGeminiUsage } from "./usageLogger.js";
 
 export interface ParsedMcqQuestion {
   question_number: string;
@@ -61,8 +61,7 @@ export async function parseMcqMarkScheme(
   }
 
   // 2. Fallback to GEMINI_MODEL_LITE if irregular formatting
-  const gemini = getGeminiClient();
-  if (gemini) {
+  if (hasConfiguredGeminiKeys()) {
     try {
       const prompt = `You are a Cambridge International Assessment parser.
 Extract the Question Number (1 to 40) and the correct answer option (A, B, C, or D) from this Paper 1 (Multiple Choice) Mark Scheme.
@@ -71,27 +70,15 @@ Return a JSON array of objects with keys: "question_number", "mcq_correct_option
 Mark Scheme text:
 ${msText.slice(0, 15000)}`;
 
-      const modelUsed = getGeminiModelLite();
-      const response = await gemini.models.generateContent({
-        model: modelUsed,
+      const { parsed: validated } = await executeGeminiJsonWithRotation({
+        userId,
+        endpoint: "POST /api/papers/ingest",
+        primaryModel: getGeminiModelLite(),
         contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-        },
+        schema: z.array(McqQuestionSchema),
+        preferLite: true,
+        fallbackModels: true,
       });
-
-      if (userId) {
-        await logGeminiUsage({
-          userId,
-          endpoint: "POST /api/papers/ingest",
-          modelUsed,
-          usageMetadata: response.usageMetadata,
-        });
-      }
-
-      const responseText = response.text || "[]";
-      const parsed = JSON.parse(responseText);
-      const validated = z.array(McqQuestionSchema).parse(parsed);
 
       return validated.map((q) => ({
         question_number: q.question_number,

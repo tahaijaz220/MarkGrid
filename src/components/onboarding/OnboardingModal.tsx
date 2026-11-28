@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -57,8 +57,15 @@ interface OnboardingModalProps {
   onCompleted: (profile: StudentProfile) => void;
 }
 
-export function OnboardingModal({
-  open,
+export function OnboardingModal(props: OnboardingModalProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      {props.open && <OnboardingModalContent {...props} />}
+    </Dialog>
+  );
+}
+
+function OnboardingModalContent({
   onOpenChange,
   userId,
   defaultName,
@@ -90,23 +97,6 @@ export function OnboardingModal({
     return ["9709", "9702"];
   });
 
-  useEffect(() => {
-    if (open) {
-      setStep(1);
-      setDisplayName(initialProfile.display_name || defaultName || "");
-      setStudyLevel(initialProfile.study_level);
-      setExamSeries(initialProfile.exam_series);
-      setExamDate(initialProfile.exam_date || "2027-05-03");
-      setTargetGrade(initialProfile.target_grade);
-      setDailyGoal(initialProfile.daily_question_goal);
-      setWeeklyGoal(initialProfile.weekly_paper_goal);
-      setPreferredMode(initialProfile.preferred_input_mode);
-      if (existingSubjects.length > 0) {
-        setSelectedCodes(existingSubjects.map((s) => s.code));
-      }
-    }
-  }, [open, initialProfile, defaultName, existingSubjects]);
-
   const toggleSubject = (code: string) => {
     setSelectedCodes((prev) =>
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
@@ -128,6 +118,14 @@ export function OnboardingModal({
         weekly_paper_goal: weeklyGoal,
         preferred_input_mode: preferredMode,
         onboarding_completed: true,
+        city: initialProfile.city ?? "",
+        exam_zone: initialProfile.exam_zone ?? "Zone 4",
+        syllabus: initialProfile.syllabus ?? "caie-alevel",
+        school: initialProfile.school ?? "",
+        exam_window_end: initialProfile.exam_window_end ?? null,
+        registration_deadline: initialProfile.registration_deadline ?? null,
+        results_date: initialProfile.results_date ?? null,
+        selected_subject_codes: selectedCodes,
       };
 
       // Provision newly selected Cambridge subjects when signed in
@@ -161,8 +159,7 @@ export function OnboardingModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+    <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between pr-6">
             <div className="flex items-center gap-2">
@@ -523,6 +520,5 @@ export function OnboardingModal({
           </div>
         )}
       </DialogContent>
-    </Dialog>
   );
 }

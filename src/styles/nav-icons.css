@@ -1,0 +1,195 @@
+/* Smooth, bidirectional sidebar & navigation icon animations
+ * Uses smooth standard ease-in-out timing (cubic-bezier(0.4, 0, 0.2, 1)),
+ * accurate transform-box origins (border-box center on root SVGs, view-box on inner paths),
+ * and touch-safe hover guards so icons glide smoothly without jumping.
+ */
+
+svg.nav-anim-icon .nav-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 460ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 460ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+svg.nav-anim-icon .nav-tile-1 {
+  transition-delay: 0ms;
+}
+
+svg.nav-anim-icon .nav-tile-2 {
+  transition-delay: 55ms;
+}
+
+svg.nav-anim-icon .nav-tile-3 {
+  transition-delay: 110ms;
+}
+
+svg.nav-anim-icon .nav-tile-4 {
+  transition-delay: 165ms;
+}
+
+/* Past Papers: normalized pathLength={1} lines */
+svg.nav-anim-icon .nav-doc-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset 460ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 460ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+svg.nav-anim-icon .nav-doc-line-1 {
+  transition-delay: 0ms;
+}
+
+svg.nav-anim-icon .nav-doc-line-2 {
+  transition-delay: 70ms;
+}
+
+svg.nav-anim-icon .nav-doc-line-3 {
+  transition-delay: 140ms;
+}
+
+/* Solve Workspace (Pen): nib pivot in viewBox coordinates */
+svg.nav-anim-icon .nav-pen-group {
+  transform-box: view-box;
+  transform-origin: 3px 3px;
+  transition: transform 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* Mistake Vault: smooth hinged lid tilt (no abrupt upward jump) */
+svg.nav-anim-icon .nav-archive-lid {
+  transform-box: view-box;
+  transform-origin: 2px 8px;
+  transition: transform 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+svg.nav-anim-icon .nav-archive-slot {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* Redemption: root SVG rotates cleanly around its own CSS center */
+svg.nav-anim-icon.nav-rotate-ccw {
+  transform-box: border-box;
+  transform-origin: center;
+  transition: transform 560ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* Gap Analytics: bars anchored along baseline y=17 in viewBox coordinates */
+svg.nav-anim-icon .nav-bar {
+  transform-box: view-box;
+  transition: transform 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+svg.nav-anim-icon .nav-bar-1 {
+  transform-origin: 8px 17px;
+  transition-delay: 0ms;
+}
+
+svg.nav-anim-icon .nav-bar-2 {
+  transform-origin: 13px 17px;
+  transition-delay: 65ms;
+}
+
+svg.nav-anim-icon .nav-bar-3 {
+  transform-origin: 18px 17px;
+  transition-delay: 130ms;
+}
+
+/* Settings: root SVG rotates cleanly around its own CSS center */
+svg.nav-anim-icon.nav-gear-spin {
+  transform-box: border-box;
+  transform-origin: center;
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* ==========================================================================
+   Hover interactions (only on true hover-capable pointers)
+   ========================================================================== */
+
+@media (hover: hover) {
+  .group\/nav:hover svg.nav-anim-icon .nav-tile,
+  .group\/mnav:hover svg.nav-anim-icon .nav-tile {
+    transform: scale(1.08);
+    opacity: 0.88;
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-doc-line,
+  .group\/mnav:hover svg.nav-anim-icon .nav-doc-line {
+    stroke-dashoffset: 0.28;
+    opacity: 0.65;
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-pen-group,
+  .group\/mnav:hover svg.nav-anim-icon .nav-pen-group {
+    transform: rotate(-8deg) translate(0.5px, 0.5px);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-archive-lid,
+  .group\/mnav:hover svg.nav-anim-icon .nav-archive-lid {
+    transform: rotate(-8deg);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-archive-slot,
+  .group\/mnav:hover svg.nav-anim-icon .nav-archive-slot {
+    transform: scaleX(1.18);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon.nav-rotate-ccw,
+  .group\/mnav:hover svg.nav-anim-icon.nav-rotate-ccw {
+    transform: rotate(-180deg);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-bar-1,
+  .group\/mnav:hover svg.nav-anim-icon .nav-bar-1 {
+    transform: scaleY(1.65);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-bar-2,
+  .group\/mnav:hover svg.nav-anim-icon .nav-bar-2 {
+    transform: scaleY(0.72);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon .nav-bar-3,
+  .group\/mnav:hover svg.nav-anim-icon .nav-bar-3 {
+    transform: scaleY(1.28);
+  }
+
+  .group\/nav:hover svg.nav-anim-icon.nav-gear-spin,
+  .group\/mnav:hover svg.nav-anim-icon.nav-gear-spin {
+    transform: rotate(120deg);
+  }
+}
+
+/* ==========================================================================
+   Reduced motion accessibility
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  svg.nav-anim-icon,
+  svg.nav-anim-icon * {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation: none !important;
+  }
+
+  .group\/nav:hover svg.nav-anim-icon *,
+  .group\/mnav:hover svg.nav-anim-icon *,
+  .group\/nav:hover svg.nav-anim-icon.nav-rotate-ccw,
+  .group\/mnav:hover svg.nav-anim-icon.nav-rotate-ccw,
+  .group\/nav:hover svg.nav-anim-icon.nav-gear-spin,
+  .group\/mnav:hover svg.nav-anim-icon.nav-gear-spin {
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}
